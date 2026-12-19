@@ -21,7 +21,7 @@ function draw() {
 
 	gameChar_x = 45;
 	gameChar_y = 137;
-	drawStandingFront();
+	drawStandingFront(false);
 
 	// 2. Jumping facing forwards
 	stroke(100);
@@ -33,7 +33,7 @@ function draw() {
 
 	gameChar_x = 245;
 	gameChar_y = 137;
-	// Add your code here ...
+	drawStandingFront(true);
 
 	// 3. Walking, turned left
 	stroke(100);
@@ -45,7 +45,7 @@ function draw() {
 
 	gameChar_x = 45;
 	gameChar_y = 337;
-	// Add your code here ...
+	drawWalkingLeft();
 
 	// 4. Walking, turned right
 	stroke(100);
@@ -57,7 +57,7 @@ function draw() {
 
 	gameChar_x = 245;
 	gameChar_y = 337;
-	// Add your code here ...
+	drawWalkingRight();
 
 	// 5. Jumping right
 	stroke(100);
@@ -69,7 +69,7 @@ function draw() {
 
 	gameChar_x = 45;
 	gameChar_y = 537;
-	// Add your code here ...
+	drawJumpingRight();
 
 	// 6. Jumping to the left
 	stroke(100);
@@ -81,7 +81,7 @@ function draw() {
 
 	gameChar_x = 245;
 	gameChar_y = 537;
-	// Add your code here ...
+	drawJumpingLeft();
 
 	// Coordinate tracker overlay (keep this last)
 	showMouseCoords();
@@ -119,7 +119,7 @@ function showMouseCoords() {
 }
 
 // ---------------------------------------------------------------
-// Character: standing, facing front
+// Shared helpers
 // ---------------------------------------------------------------
 function mirrored(fn) {
 	push();
@@ -143,10 +143,14 @@ function headPath() {
 	endShape(CLOSE);
 }
 
-function drawStandingFront() {
+// ---------------------------------------------------------------
+// Character: front facing (standing, or jumping if jumping == true)
+// ---------------------------------------------------------------
+function drawStandingFront(jumping) {
 	push();
-	translate(gameChar_x, gameChar_y);
-	scale(0.074);
+	// when jumping: a little smaller and lifted off the ground
+	translate(gameChar_x, gameChar_y - (jumping ? 8 : 0));
+	scale(jumping ? 0.066 : 0.074);
 	translate(-370, -1146);
 
 	stroke(0); strokeWeight(22); strokeJoin(ROUND);
@@ -165,10 +169,11 @@ function drawStandingFront() {
 	cape();
 	mirrored(cape);
 
-	// legs
+	// legs (tuck up when jumping)
 	fill(BLUE);
-	rect(170, 1070, 190, 100, 45);
-	rect(378, 1070, 190, 100, 45);
+	var legLift = jumping ? 30 : 0;
+	rect(170, 1070 - legLift, 190, 100, 45);
+	rect(378, 1070 - legLift, 190, 100, 45);
 
 	// trunks
 	fill(GRAY);
@@ -191,7 +196,7 @@ function drawStandingFront() {
 	strokeWeight(18);
 	line(370, 1015, 370, 1070);
 
-	// arms
+	// arms (swing up around the shoulder when jumping)
 	stroke(0); strokeWeight(22); fill(BLUE);
 	var arm = function () {
 		beginShape();
@@ -201,8 +206,16 @@ function drawStandingFront() {
 		bezierVertex(78, 945, 135, 945, 200, 930);
 		endShape(CLOSE);
 	};
-	arm();
-	mirrored(arm);
+	var armPose = function () {
+		push();
+		translate(200, 800);
+		rotate(jumping ? 0.75 : 0);
+		translate(-200, -800);
+		arm();
+		pop();
+	};
+	armPose();
+	mirrored(armPose);
 
 	// torso
 	fill(GRAY);
@@ -280,4 +293,164 @@ function drawStandingFront() {
 	headPath();
 
 	pop();
+}
+
+// ---------------------------------------------------------------
+// Character: side profile (faces left; flipped for right)
+// ---------------------------------------------------------------
+function drawWalkingLeft() {
+	push();
+	translate(gameChar_x, gameChar_y);
+	scale(0.074);
+	translate(-370, -1146);
+	drawProfile(false);
+	pop();
+}
+
+function drawWalkingRight() {
+	push();
+	translate(gameChar_x, gameChar_y);
+	scale(-0.074, 0.074);               // negative x scale flips to face right
+	translate(-370, -1146);
+	drawProfile(false);
+	pop();
+}
+
+function drawJumpingLeft() {
+	push();
+	translate(gameChar_x, gameChar_y - 8);   // lifted off the ground
+	scale(0.066);
+	translate(-370, -1146);
+	drawProfile(true);
+	pop();
+}
+
+function drawJumpingRight() {
+	push();
+	translate(gameChar_x, gameChar_y - 8);
+	scale(-0.066, 0.066);
+	translate(-370, -1146);
+	drawProfile(true);
+	pop();
+}
+
+function profileHead() {
+	beginShape();
+	vertex(290, 262);
+	bezierVertex(280, 200, 300, 140, 330, 112);
+	bezierVertex(380, 150, 430, 200, 450, 262);
+	bezierVertex(600, 280, 680, 400, 670, 520);
+	bezierVertex(660, 650, 540, 712, 400, 712);
+	bezierVertex(250, 712, 130, 660, 100, 540);
+	bezierVertex(80, 440, 150, 330, 290, 262);
+	endShape(CLOSE);
+}
+
+function drawProfile(jumping) {
+	stroke(0); strokeWeight(22); strokeJoin(ROUND);
+
+	// cape flowing out behind
+	fill(BLUE);
+	beginShape();
+	vertex(430, 780);
+	bezierVertex(540, 790, 620, 900, 640, 1000);
+	bezierVertex(650, 1050, 650, 1080, 650, 1100);
+	bezierVertex(600, 1095, 540, 1070, 480, 1040);
+	vertex(430, 1040);
+	endShape(CLOSE);
+
+	// far ear (behind the head)
+	beginShape();
+	vertex(380, 270);
+	bezierVertex(390, 200, 410, 150, 440, 125);
+	bezierVertex(470, 160, 500, 210, 520, 285);
+	endShape(CLOSE);
+
+	// legs
+	fill(BLUE);
+	if (jumping) {
+		// both legs tucked up
+		rect(350, 1030, 170, 100, 45);
+		rect(200, 1040, 190, 100, 45);
+	} else {
+		// stride: back leg raised, front leg forward
+		rect(345, 1050, 170, 100, 45);
+		rect(215, 1070, 180, 100, 45);
+	}
+
+	// trunks
+	fill(GRAY);
+	rect(262, 950, 220, 130, 20);
+
+	// blue underwear band under the belt
+	noStroke(); fill(BLUE);
+	beginShape();
+	vertex(272, 952); vertex(468, 952); vertex(468, 978);
+	bezierVertex(430, 985, 400, 990, 370, 1005);
+	bezierVertex(340, 990, 310, 985, 272, 978);
+	endShape(CLOSE);
+	stroke(0); strokeWeight(9); noFill();
+	beginShape();
+	vertex(272, 978);
+	bezierVertex(310, 985, 340, 990, 370, 1005);
+	bezierVertex(400, 990, 430, 985, 468, 978);
+	endShape();
+
+	// torso
+	strokeWeight(22); fill(GRAY);
+	beginShape();
+	vertex(285, 712); vertex(455, 712); vertex(480, 955); vertex(262, 955);
+	endShape(CLOSE);
+
+	// belt with the buckle at the front
+	fill(0); noStroke();
+	rect(262, 906, 220, 54);
+	fill(YEL);
+	for (var x = 300; x < 470; x += 41) {
+		rect(x, 914, 30, 38);
+	}
+	stroke(0); strokeWeight(8); fill(YEL);
+	rect(246, 904, 50, 58, 4);
+	noFill(); strokeWeight(7);
+	rect(258, 918, 26, 30);
+
+	// arm (swings forward and up when jumping), grey shoulder on top
+	strokeWeight(22); fill(BLUE);
+	push();
+	if (jumping) {
+		translate(375, 800);
+		rotate(2.3);
+		translate(-375, -800);
+	}
+	rect(332, 790, 86, 155, 40);
+	pop();
+	fill(GRAY);
+	rect(322, 740, 106, 90, 40);
+
+	// head (cowl) with the ear pointing up
+	fill(BLUE);
+	profileHead();
+
+	// black face mask
+	noStroke(); fill(0);
+	ellipse(255, 495, 330, 350);
+
+	// eye
+	fill(255);
+	beginShape();
+	vertex(135, 535); vertex(262, 503); vertex(255, 545); vertex(150, 565);
+	endShape(CLOSE);
+
+	// chin
+	fill(SKIN);
+	beginShape();
+	vertex(112, 600);
+	bezierVertex(180, 625, 300, 630, 400, 605);
+	vertex(430, 640);
+	bezierVertex(380, 715, 200, 705, 120, 650);
+	endShape(CLOSE);
+
+	// cowl outline again on top
+	noFill(); stroke(0); strokeWeight(22);
+	profileHead();
 }
