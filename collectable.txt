@@ -1,0 +1,96 @@
+//Batman Emblem
+
+var YELLOW = '#fff200';
+var BLACK = '#000000';
+
+// The logo is drawn in the coordinates of the reference picture (about 880 x 600),
+// then shifted and scaled to fit the canvas.
+function setup()
+{
+	createCanvas(640, 406);
+	pixelDensity(2);
+	noLoop();
+}
+
+function draw()
+{
+	background(255);
+	scale(640 / 820);
+	translate(-20, -45);          // crop the empty margin around the oval
+	noStroke();
+
+	// oval: black border, yellow ring, black centre
+	fill(BLACK);
+	ellipse(429, 295, 802, 500);
+	fill(YELLOW);
+	ellipse(429, 295, 758, 460);
+	fill(BLACK);
+	ellipse(430, 301, 687, 378);
+
+	// everything is mirrored around the centre line of the logo (x = 429)
+
+	// notch between the ears, then the bat's head with its two pointed ears
+	fill(YELLOW);
+	rect(379, 96, 100, 38);
+	both(headHalf);
+
+	// yellow shapes drawn on top: the lobes also trim the outer edge of each ear,
+	// so the ears line up exactly with the lobes
+	both(topLobe);
+	both(bottomWing);
+}
+
+// left half of the bat's head: ear tip, scooped inner edge of the ear, flat top of the head
+function headHalf()
+{
+	fill(BLACK);
+	beginShape();
+	vertex(383, 98);                              // ear tip
+	bezierVertex(386, 118, 396, 130, 408, 134);   // scooped inner edge of the ear
+	vertex(431, 134);                             // flat middle (overlaps its mirror by 2 units)
+	vertex(431, 170);
+	vertex(360, 170);                             // outer part is trimmed by the lobe
+	vertex(360, 134);
+	endShape(CLOSE);
+}
+
+// draws a shape once, then again mirrored around the centre line
+function both(shape)
+{
+	shape();
+	push();
+	translate(858, 0);
+	scale(-1, 1);
+	shape();
+	pop();
+}
+
+// rounded yellow lobe at the top (left side)
+function topLobe()
+{
+	fill(YELLOW);
+	beginShape();
+	vertex(383, 98);
+	bezierVertex(380, 150, 372, 200, 350, 225);
+	bezierVertex(330, 245, 285, 240, 268, 210);
+	bezierVertex(255, 180, 275, 140, 300, 115);
+	vertex(300, 98);
+	endShape(CLOSE);
+}
+
+// scalloped yellow wing at the bottom (left side)
+function bottomWing()
+{
+	fill(YELLOW);
+	beginShape();
+	vertex(245, 457);
+	bezierVertex(228, 435, 205, 412, 213, 388);
+	bezierVertex(222, 358, 262, 350, 285, 370);
+	bezierVertex(298, 382, 302, 395, 305, 402);
+	bezierVertex(310, 378, 330, 362, 355, 368);
+	bezierVertex(380, 376, 395, 405, 408, 438);
+	bezierVertex(417, 458, 423, 472, 430, 487);
+	vertex(430, 505);
+	vertex(250, 490);
+	endShape(CLOSE);
+}

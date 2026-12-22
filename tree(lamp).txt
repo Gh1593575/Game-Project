@@ -1,0 +1,47 @@
+//lamp
+
+function setup()
+{
+	createCanvas(280, 493);
+	pixelDensity(2);
+	noLoop();
+}
+
+function draw()
+{
+	background(255);
+	scale(280 / 210);
+	noStroke();
+	fill(0);
+
+	// base (a trapezoid, wider at the bottom)
+	quad(130, 335, 158, 335, 168, 356, 121, 356);
+
+	// thick lower column
+	rect(128, 215, 32, 122);
+
+	// thin pole
+	rect(136, 105, 16, 114);
+
+	// collar near the top of the pole
+	rect(128, 98, 32, 8);
+	rect(131, 104, 26, 5);
+
+	// curved neck bending over to the left
+	noFill();
+	stroke(0);
+	strokeWeight(15);
+	strokeCap(SQUARE);
+	bezier(144, 102, 144, 62, 128, 46, 98, 42);
+
+// lamp head, tilted: yellow light strip underneath, black shade on top
+	noStroke();
+	push();
+	translate(70, 35);
+	rotate(0.33);
+	fill('#f8c610');
+	rect(-38, 3, 76, 8, 3);       // thin strip: sticks out just 5 units below the shade
+	fill(0);
+	rect(-42, -12, 84, 18, 10);   // shade, drawn on top so it hides the top of the strip
+	pop();
+}

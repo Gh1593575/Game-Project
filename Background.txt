@@ -1,0 +1,164 @@
+Background
+var BACK = '#302f5f', MID = '#2a2a55', FRONT = '#212147', GROUND = '#1c1c3c', SIGN = '#26264d';
+var HAZE_END = 440;      // y where the bright haze behind the buildings ends
+var GROUND_Y = 514;      // top of the dark ground strip
+var LIFT = 50;           // how far the front row of buildings is raised
+
+function setup()
+{
+	createCanvas(1024, 576);
+	noLoop();
+}
+
+function draw()
+{
+	noStroke();
+	drawSky();
+	drawStars();
+	drawMoon();
+	drawBackTowers();
+	drawMidLayer();
+	drawFrontBuildings();
+}
+
+// sky: dark navy at the top, bright haze near the horizon
+function drawSky()
+{
+	var stops = [[0, '#12122b'], [200, '#1b1b3d'], [290, '#55556b'], [370, '#9a9aa8'], [HAZE_END, '#e6e6ec']];
+	for (var y = 0; y <= HAZE_END + 2; y++)
+	{
+		var c = color(stops[stops.length - 1][1]);
+		for (var i = 0; i < stops.length - 1; i++)
+		{
+			if (y >= stops[i][0] && y <= stops[i + 1][0])
+			{
+				c = lerpColor(color(stops[i][1]), color(stops[i + 1][1]), (y - stops[i][0]) / (stops[i + 1][0] - stops[i][0]));
+			}
+		}
+		stroke(c);
+		line(0, y, width, y);
+	}
+	noStroke();
+}
+
+// stars: denser at the top, fading towards the horizon
+function drawStars()
+{
+	randomSeed(7);
+	for (var i = 0; i < 320; i++)
+	{
+		var y = pow(random(), 1.6) * 400;
+		fill(255, map(y, 0, 400, 255, 90));
+		ellipse(random(width), y, random(1.2, 2.6));
+	}
+}
+
+// big moon with a soft glow
+function drawMoon()
+{
+	var cx = 512, cy = 215, r = 150;
+	var g = drawingContext.createRadialGradient(cx, cy, r - 3, cx, cy, r + 80);
+	g.addColorStop(0, 'rgba(255,255,255,0.75)');
+	g.addColorStop(0.25, 'rgba(255,255,255,0.35)');
+	g.addColorStop(1, 'rgba(255,255,255,0)');
+	drawingContext.fillStyle = g;
+	ellipse(cx, cy, (r + 80) * 2);
+	fill(255);
+	ellipse(cx, cy, r * 2);
+}
+
+// tall towers at the back; the middle one has a chamfered roof
+function drawBackTowers()
+{
+	fill(BACK);
+	var tall = function (x, top, w) { rect(x, top, w, GROUND_Y - top); };
+
+	// towers with a ledge on the roof (the ledge sticks out to the right)
+	var ledge = function (x, top, w) {
+		tall(x, top + 14, w);
+		quad(x, top + 14, x + 10, top, x + w + 14, top, x + w + 14, top + 14);
+	};
+	ledge(30, 235, 95);
+	ledge(600, 292, 66);
+	ledge(305, 255, 62);       // tower filling the gap between the dome and the tall tower
+
+	tall(150, 285, 58);
+	tall(510, 238, 62);
+	tall(725, 205, 72);
+	tall(822, 262, 58);
+	tall(905, 222, 95);
+
+	// tallest tower with a chamfered roof
+	tall(407, 176, 83);
+	beginShape();
+	vertex(395, 150); vertex(472, 150); vertex(490, 164);
+	vertex(490, 178); vertex(395, 178);
+	endShape(CLOSE);
+
+	// billboards on the towers
+	sign(36, 300, 84, 36);
+	sign(402, 222, 70, 34);
+	sign(508, 336, 64, 30);
+	sign(730, 268, 66, 28);
+	sign(912, 302, 88, 30);
+}
+
+// middle layer: lower blocks, a solid base and the two domed buildings
+function drawMidLayer()
+{
+	fill(MID);
+	rect(0, HAZE_END, width, height - HAZE_END);     // where the haze stops
+
+	rect(34, 345, 88, 200);
+	rect(300, 350, 72, 200);   // block under the new tower
+	rect(398, 262, 76, 280);
+	rect(505, 372, 70, 170);
+	rect(722, 306, 78, 230);
+	rect(905, 336, 92, 200);
+
+	dome(242, 345, 60, 150, 48, 52, 48);              // left dome with a spire
+	dome(668, 376, 44, 120, 40, 42, 30);              // smaller dome on the right
+}
+
+// a building with a dome and a thin spire
+function dome(cx, domeY, bodyW, bodyH, domeW, domeH, spireH)
+{
+	fill(MID);
+	rect(cx - bodyW / 2, domeY, bodyW, bodyH);
+	arc(cx, domeY, domeW, domeH * 2, PI, TWO_PI);
+	stroke(MID); strokeWeight(2);
+	line(cx, domeY - domeH, cx, domeY - domeH - spireH * 0.5);
+	noStroke();
+}
+
+// dark buildings at the front, and the ground strip
+function drawFrontBuildings()
+{
+	push();
+	translate(0, -LIFT);                              // raise the whole front row
+	fill(FRONT);
+	rect(0, 478, 85, 100);   rect(30, 458, 34, 24);
+	rect(100, 452, 115, 130); rect(110, 428, 56, 28);
+	rect(236, 462, 110, 120); rect(322, 448, 12, 16);
+	rect(385, 480, 150, 100);
+	rect(560, 470, 110, 110); rect(600, 446, 56, 28);
+	rect(700, 484, 125, 100);
+	rect(845, 468, 100, 112); rect(870, 440, 50, 32);
+
+	sign(412, 432, 104, 44);                          // big billboard above the middle block
+	pop();
+
+	fill(GROUND);
+	rect(0, GROUND_Y, width, height - GROUND_Y);
+}
+
+// billboard with two thin legs
+function sign(x, y, w, h)
+{
+	fill(SIGN);
+	rect(x, y, w, h);
+	stroke(SIGN); strokeWeight(2);
+	line(x + 8, y + h, x + 8, y + h + 10);
+	line(x + w - 8, y + h, x + w - 8, y + h + 10);
+	noStroke();
+}
