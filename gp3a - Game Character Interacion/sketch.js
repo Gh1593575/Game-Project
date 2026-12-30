@@ -16,18 +16,22 @@ var isRight = false;
 var isFalling = false;
 var isPlummeting = false;
 
+// jumping
+var velocityY = 0;       // vertical speed, negative means moving up
+var JUMP_SPEED = 11;     // bigger = higher jump
+var GRAVITY = 0.6;       // bigger = heavier character
+
 var trees_x;          // x position of each tree (street lamp)
 
 var canyon;
-var collectable;
+var collectables;     // array of collectable objects
 
-var mountains;        // array of mountain objects
 var clouds;           // array of cloud objects
 
 var cameraPosX = 0;   // how far the world has scrolled
 
 // ---- night city background ----
-var BACK = '#302f5f', MID = '#2a2a55', FRONT = '#212147', GROUND = '#38335c', KERB = '#6b6494', LAMP = '#736c9c';
+var BACK = '#4D527B', MID = '#31355C', FRONT = '#1E213D', GROUND = '#16192B', KERB = '#525A78', LAMP = '#3A4152', LAMP_OUTLINE = '#525A78';
 var HAZE_END = 440;      // y where the bright haze behind the buildings ends
 var LIFT = 50;           // how far the front row of buildings is raised
 
@@ -53,19 +57,19 @@ function setup() {
 	trees_x = [-300, 150, 420, 860, 1300, 1750];
 
 	canyon = { x_pos: 600, width: 70 };
-	collectable = { x_pos: 635, y_pos: 420, size: 70, isFound: false };   // jump the canyon to get it
-	mountains = [
-		{ x_pos: -600, y_pos: floorPos_y, width: 300, height: 340 },
-		{ x_pos: 40, y_pos: floorPos_y, width: 320, height: 380 },
-		{ x_pos: 1150, y_pos: floorPos_y, width: 260, height: 300 }
+	collectables = [
+		{ x_pos: -450, y_pos: 380, size: 70, isFound: false },
+		{ x_pos: -150, y_pos: 460, size: 70, isFound: false },
+		{ x_pos: 260, y_pos: 460, size: 70, isFound: false },
+		{ x_pos: 635, y_pos: 385, size: 70, isFound: false },   // over the canyon
+		{ x_pos: 960, y_pos: 380, size: 70, isFound: false },
+		{ x_pos: 1150, y_pos: 460, size: 70, isFound: false },
+		{ x_pos: 1550, y_pos: 380, size: 70, isFound: false }
 	];
-
-	clouds = [
-		makeCloud(-350, 110, 200),
-		makeCloud(150, 130, 160),
-		makeCloud(780, 95, 220),
-		makeCloud(1350, 80, 280)
-	];
+	clouds = [];
+	for (var i = 0; i < 16; i++) {
+		clouds.push(makeCloud(-600 + i * 140 + random(-50, 50), random(60, 210), random(120, 240)));
+	}
 }
 
 function draw() {
@@ -86,7 +90,6 @@ function draw() {
 	translate(-cameraPosX, 0);
 
 	drawClouds();
-	drawMountains();
 	drawCity();
 
 	// ground
@@ -101,9 +104,11 @@ function draw() {
 		drawTree(trees_x[i]);
 	}
 
-	// only draw the collectable if it has not been found
-	if (collectable.isFound == false) {
-		drawCollectable();
+	// only draw the collectables that have not been found
+	for (var i = 0; i < collectables.length; i++) {
+		if (collectables[i].isFound == false) {
+			drawCollectable(collectables[i]);
+		}
 	}
 
 	//the game character
@@ -144,18 +149,27 @@ function draw() {
 		gameChar_x += 4;
 	}
 
-	// gravity
-	if (gameChar_y < floorPos_y) {
-		gameChar_y += 4;
-		isFalling = true;
-	}
-	else {
-		isFalling = false;
+	// jumping and gravity: the speed changes a little every frame,
+	// so the character eases into the top of the jump and speeds up coming down
+	if (!isPlummeting) {
+		gameChar_y += velocityY;
+
+		if (gameChar_y < floorPos_y) {
+			velocityY += GRAVITY;
+			isFalling = true;
+		}
+		else {
+			gameChar_y = floorPos_y;
+			velocityY = 0;
+			isFalling = false;
+		}
 	}
 
-	// pick up the collectable (gameChar_y - 50 is the middle of the character)
-	if (dist(gameChar_x, gameChar_y - 50, collectable.x_pos, collectable.y_pos) < 40) {
-		collectable.isFound = true;
+	// pick up collectables (gameChar_y - 50 is the middle of the character)
+	for (var i = 0; i < collectables.length; i++) {
+		if (dist(gameChar_x, gameChar_y - 50, collectables[i].x_pos, collectables[i].y_pos) < 40) {
+			collectables[i].isFound = true;
+		}
 	}
 
 	// over the canyon and on the ground
@@ -181,7 +195,8 @@ function keyPressed() {
 	}
 	// jump, but only when not already in the air
 	if (keyCode == 87 && !isFalling && !isPlummeting) {
-		gameChar_y -= 100;
+		velocityY = -JUMP_SPEED;
+		isFalling = true;
 	}
 }
 
@@ -195,7 +210,7 @@ function keyReleased() {
 }
 
 // ===============================================================
-// CANYON, MOUNTAIN, CLOUD (simple versions, replace with your own if you like)
+// CANYON AND CLOUDS
 // ===============================================================
 
 // gap in the ground: x_pos is the left edge, width is how wide it is
@@ -203,24 +218,11 @@ function drawCanyon() {
 	noStroke();
 	fill('#07071a');                                                // the empty gap
 	rect(canyon.x_pos, floorPos_y, canyon.width, height - floorPos_y);
-	fill('#16163f');                                                // lit left wall
-	rect(canyon.x_pos, floorPos_y, 8, height - floorPos_y);
-}
 
-// each mountain has two peaks: x_pos / y_pos is its bottom left corner
-function drawMountains() {
-	noStroke();
-	fill('#3a3970');
-
-	for (var i = 0; i < mountains.length; i++) {
-		var m = mountains[i];
-		triangle(m.x_pos, m.y_pos,
-			m.x_pos + m.width * 0.5, m.y_pos - m.height,
-			m.x_pos + m.width, m.y_pos);
-		triangle(m.x_pos + m.width * 0.55, m.y_pos,
-			m.x_pos + m.width * 0.8, m.y_pos - m.height * 0.65,
-			m.x_pos + m.width * 1.1, m.y_pos);
-	}
+	// vertical ground edges highlighting the canyon
+	fill(KERB);
+	rect(canyon.x_pos - 5, floorPos_y, 5, height - floorPos_y);
+	rect(canyon.x_pos + canyon.width, floorPos_y, 5, height - floorPos_y);
 }
 
 // builds one fluffy cloud object; size is its rough width
@@ -255,10 +257,13 @@ function drawClouds() {
 			circle(c.x_pos + p.px, c.y_pos + p.py, p.d);
 		}
 
-		// drift right, and wrap around at the end of the world
+		// drift right, and wrap around the camera so the sky never runs out
 		c.x_pos += c.speed;
-		if (c.x_pos - c.size > 2200) {
-			c.x_pos = -800;
+		if (c.x_pos > cameraPosX + width + 600) {
+			c.x_pos -= width + 1200;
+		}
+		else if (c.x_pos < cameraPosX - 600) {
+			c.x_pos += width + 1200;
 		}
 	}
 }
@@ -267,60 +272,96 @@ function drawClouds() {
 // TREE (street lamp)
 // ===============================================================
 
-// soft yellow light from the lamp head down to the street
-// (uses the same coordinates as the lamp, so it moves and scales with it)
-function drawLampLight() {
-	// three see-through layers, leaning left so no light passes the pole
-	fill(255, 220, 90, 22);
-	quad(32, 34, 100, 57, 118, 356, -90, 356);
-	quad(42, 37, 90, 54, 85, 356, -62, 356);
-	quad(52, 41, 80, 50, 52, 356, -34, 356);
-}
-
 // x = centre of the lamp's base, which stands on the floor
 function drawTree(x) {
 	push();
 	translate(x, floorPos_y);
-	scale(treeScale);
-	translate(-144.5, -356);      // the lamp is drawn in a 210 x 370 space: move its base to the origin
+	scale(treeScale * 0.68);
+	translate(-172, -507);      // move the bottom of the base to the origin
 
+	// light beam: three see-through layers, leaning left so no light passes the pole
 	noStroke();
+	fill(255, 220, 90, 22);
+	quad(8, 52, 108, 84, 133, 507, -173, 507);
+	quad(23, 57, 93, 79, 85, 507, -132, 507);
+	quad(38, 62, 78, 74, 36, 507, -90, 507);
 
-	drawLampLight();
+	// dark outline first
+	drawLampShape('#14162b', 8);
 
-	fill(LAMP);
-
-	// base (a trapezoid, wider at the bottom)
-	quad(130, 335, 158, 335, 168, 356, 121, 356);
-
-	// thick lower column
-	rect(128, 215, 32, 122);
-
-	// thin pole
-	rect(136, 105, 16, 114);
-
-	// collar near the top of the pole
-	rect(128, 98, 32, 8);
-	rect(131, 104, 26, 5);
-
-	// curved neck bending over to the left
-	noFill();
-	stroke(LAMP);
-	strokeWeight(15);
-	strokeCap(SQUARE);
-	bezier(144, 102, 144, 62, 128, 46, 98, 42);
-
-	// lamp head, tilted: yellow light strip underneath, metal shade on top
+	// yellow light strip under the lamp head
 	noStroke();
 	push();
-	translate(70, 35);
-	rotate(0.33);
-	fill('#f8c610');
-	rect(-38, 3, 76, 8, 3);
-	fill(LAMP);
-	rect(-42, -12, 84, 18, 10);
+	translate(62, 51);
+	rotate(0.3);
+	fill('#ffd21f');
+	rect(-58, 5, 110, 12, 5);
 	pop();
 
+	// slate blue body on top
+	drawLampShape('#30384d', 0);
+
+	// warm highlights
+	noStroke();
+	fill('#6b604c');
+	rect(154, 316, 5, 166);
+	rect(164, 162, 4, 146);
+	rect(151, 150, 41, 3);
+	rect(157, 311, 30, 2);
+	quad(151, 486, 156, 486, 147, 504, 141, 504);
+	push();
+	translate(63, 51);
+	rotate(0.3);
+	rect(-54, -9, 90, 3, 2);
+	pop();
+
+	// shadow side
+	fill('#212838');
+	rect(180, 316, 12, 166);
+	rect(176, 162, 5, 146);
+
+	// shine along the curved neck
+	noFill();
+	stroke('#474c4f');
+	strokeWeight(3);
+	bezier(167, 147, 167, 111, 153, 87, 120, 75);
+
+	pop();
+}
+
+// the solid parts of the lamp; extra makes them thicker for the outline
+function drawLampShape(colour, extra) {
+	fill(colour);
+	stroke(colour);
+	strokeWeight(extra);
+	strokeJoin(ROUND);
+	if (extra == 0) {
+		noStroke();
+	}
+
+	quad(149, 483, 195, 483, 208, 507, 136, 507);   // foot
+	rect(150, 314, 44, 170, 2);                     // lower column
+	rect(155, 309, 34, 10, 2);                      // lower collar
+	rect(162, 160, 20, 150);                        // thin pole
+	rect(149, 147, 45, 13, 2);                      // upper collar
+
+	// curved neck
+	noFill();
+	stroke(colour);
+	strokeWeight(17 + extra);
+	strokeCap(SQUARE);
+	bezier(172, 148, 172, 108, 156, 82, 120, 70);
+
+	// lamp head
+	fill(colour);
+	strokeWeight(extra);
+	if (extra == 0) {
+		noStroke();
+	}
+	push();
+	translate(63, 51);
+	rotate(0.3);
+	rect(-62, -12, 124, 23, 11);
 	pop();
 }
 
@@ -328,83 +369,124 @@ function drawTree(x) {
 // COLLECTABLE (bat emblem)
 // ===============================================================
 
-// x_pos / y_pos = centre of the emblem, size = its width
-function drawCollectable() {
+// gold coin collectable: x_pos / y_pos = centre, size = its width
+function drawCollectable(item) {
+	var bob = sin(frameCount * 0.06 + item.x_pos * 0.01) * 6;
 	push();
-	translate(collectable.x_pos, collectable.y_pos);
-	scale(collectable.size / 802);    // the emblem is drawn 802 units wide
-	translate(-429, -295);            // move the emblem's centre to the origin
+	translate(item.x_pos, item.y_pos + bob);
+	scale(item.size / 590);      // the coin is drawn 590 units wide
+	translate(-340, -264);       // move the coin's centre to the origin
+
+	// outer rim with a dark outline
+	fill('#f5b52a'); stroke('#0c0b0d'); strokeWeight(10);
+	ellipse(340, 264, 580, 428);
 	noStroke();
 
-	// oval: black border, yellow ring, black centre
-	fill(BLACK);
-	ellipse(429, 295, 802, 500);
-	fill(YELLOW);
-	ellipse(429, 295, 758, 460);
+	// light along the top of the rim
+	fill('#fce58a');
+	beginShape();
+	vertex(55, 264);
+	bezierVertex(55, 150, 182, 55, 340, 55);
+	bezierVertex(420, 55, 492, 79, 545, 119);
+	bezierVertex(490, 92, 420, 78, 340, 80);
+	bezierVertex(195, 80, 80, 160, 68, 270);
+	endShape(CLOSE);
+
+	// shade along the bottom of the rim
+	fill('#e89a22');
+	beginShape();
+	vertex(625, 264);
+	bezierVertex(625, 378, 498, 473, 340, 473);
+	bezierVertex(250, 473, 170, 442, 118, 393);
+	bezierVertex(175, 430, 250, 448, 340, 448);
+	bezierVertex(485, 448, 603, 368, 612, 258);
+	endShape(CLOSE);
+
+	// inner ring and centre
+	fill('#e99a20'); stroke('#a9561a'); strokeWeight(6);
+	ellipse(340, 264, 490, 348);
+	fill('#f8cc30'); stroke('#b8661c'); strokeWeight(4);
+	ellipse(340, 264, 446, 306);
+
+	// bat emblem in the centre
+	drawBatEmblem(340, 264, 400, '#f8cc30');
+
+	// four studs, centred on the rim
+	var studs = [[340, 70], [340, 458], [72.5, 264], [607.5, 264]];
+	for (var i = 0; i < studs.length; i++) {
+		fill('#f8c22c'); stroke('#a9561a'); strokeWeight(4);
+		circle(studs[i][0], studs[i][1], 24);
+		noStroke(); fill('#fdf0a0');
+		circle(studs[i][0] - 3, studs[i][1] - 3, 8);
+	}
+
+	pop();
+}
+
+// draws the bat emblem centred at (x, y) with width w, using bgColour for its cutouts
+function drawBatEmblem(x, y, w, bgColour) {
+	var mirror = function (shape) {
+		shape();
+		push();
+		translate(858, 0);
+		scale(-1, 1);
+		shape();
+		pop();
+	};
+
+	push();
+	translate(x, y);
+	scale(w / 687);            // the emblem is drawn 687 units wide
+	translate(-429, -300);     // move the emblem's centre to the origin
+	noStroke();
+
 	fill(BLACK);
 	ellipse(430, 301, 687, 378);
 
 	// notch between the ears, then the bat's head with its two pointed ears
-	fill(YELLOW);
+	fill(bgColour);
 	rect(379, 96, 100, 38);
-	bothBat(headHalf);
+	mirror(function () {
+		fill(BLACK);
+		beginShape();
+		vertex(383, 98);                              // ear tip
+		bezierVertex(386, 118, 396, 130, 408, 134);   // scooped inner edge of the ear
+		vertex(431, 134);                             // flat middle (overlaps its mirror by 2 units)
+		vertex(431, 170);
+		vertex(360, 170);                             // outer part is trimmed by the lobe
+		vertex(360, 134);
+		endShape(CLOSE);
+	});
 
-	// yellow shapes on top: the lobes also trim the outer edge of each ear
-	bothBat(topLobe);
-	bothBat(bottomWing);
+	// rounded cutout lobe at the top (also trims the outer edge of each ear)
+	mirror(function () {
+		fill(bgColour);
+		beginShape();
+		vertex(383, 98);
+		bezierVertex(380, 150, 372, 200, 350, 225);
+		bezierVertex(330, 245, 285, 240, 268, 210);
+		bezierVertex(255, 180, 275, 140, 300, 115);
+		vertex(300, 98);
+		endShape(CLOSE);
+	});
+
+	// scalloped cutout wing at the bottom
+	mirror(function () {
+		fill(bgColour);
+		beginShape();
+		vertex(245, 457);
+		bezierVertex(228, 435, 205, 412, 213, 388);
+		bezierVertex(222, 358, 262, 350, 285, 370);
+		bezierVertex(298, 382, 302, 395, 305, 402);
+		bezierVertex(310, 378, 330, 362, 355, 368);
+		bezierVertex(380, 376, 395, 405, 408, 438);
+		bezierVertex(417, 458, 423, 472, 430, 487);
+		vertex(430, 505);
+		vertex(250, 490);
+		endShape(CLOSE);
+	});
 
 	pop();
-}
-
-// left half of the bat's head: ear tip, scooped inner edge of the ear, flat top of the head
-function headHalf() {
-	fill(BLACK);
-	beginShape();
-	vertex(383, 98);                              // ear tip
-	bezierVertex(386, 118, 396, 130, 408, 134);   // scooped inner edge of the ear
-	vertex(431, 134);                             // flat middle (overlaps its mirror by 2 units)
-	vertex(431, 170);
-	vertex(360, 170);                             // outer part is trimmed by the lobe
-	vertex(360, 134);
-	endShape(CLOSE);
-}
-
-// draws a shape once, then again mirrored around the emblem's centre line (x = 429)
-function bothBat(shape) {
-	shape();
-	push();
-	translate(858, 0);
-	scale(-1, 1);
-	shape();
-	pop();
-}
-
-// rounded yellow lobe at the top (left side)
-function topLobe() {
-	fill(YELLOW);
-	beginShape();
-	vertex(383, 98);
-	bezierVertex(380, 150, 372, 200, 350, 225);
-	bezierVertex(330, 245, 285, 240, 268, 210);
-	bezierVertex(255, 180, 275, 140, 300, 115);
-	vertex(300, 98);
-	endShape(CLOSE);
-}
-
-// scalloped yellow wing at the bottom (left side)
-function bottomWing() {
-	fill(YELLOW);
-	beginShape();
-	vertex(245, 457);
-	bezierVertex(228, 435, 205, 412, 213, 388);
-	bezierVertex(222, 358, 262, 350, 285, 370);
-	bezierVertex(298, 382, 302, 395, 305, 402);
-	bezierVertex(310, 378, 330, 362, 355, 368);
-	bezierVertex(380, 376, 395, 405, 408, 438);
-	bezierVertex(417, 458, 423, 472, 430, 487);
-	vertex(430, 505);
-	vertex(250, 490);
-	endShape(CLOSE);
 }
 
 // ===============================================================
@@ -464,95 +546,106 @@ function drawCity() {
 	}
 }
 
-// tall towers at the back; the middle one has a chamfered roof
+// Skyline measured from the picture (2048 x 1152), which is twice the canvas size,
+// so each layer uses scale(0.5) and the numbers match the picture's pixels.
+
+// lighter towers at the back
 function drawBackTowers() {
-	fill(BACK);
-	var tall = function (x, top, w) { rect(x, top, w, floorPos_y - top); };
-
-	// towers with a ledge on the roof (the ledge sticks out to the right)
-	var ledge = function (x, top, w) {
-		tall(x, top + 14, w);
-		quad(x, top + 14, x + 10, top, x + w + 14, top, x + w + 14, top + 14);
-	};
-	ledge(30, 235, 95);
-	ledge(600, 292, 66);
-	ledge(305, 255, 62);       // tower filling the gap between the dome and the tall tower
-
-	tall(150, 285, 58);
-	fill(MID);              // same colour as the block in front
-	tall(510, 238, 62);
-	fill(BACK);
-	tall(725, 205, 72);
-	tall(822, 262, 58);
-	tall(905, 222, 95);
-
-	// tallest tower with a chamfered roof
-	tall(407, 176, 83);
-	beginShape();
-	vertex(395, 150); vertex(472, 150); vertex(490, 164);
-	vertex(490, 178); vertex(395, 178);
-	endShape(CLOSE);
-
-	// billboards on the towers
-	sign(36, 300, 84, 36, BACK);
-	sign(402, 222, 70, 34, BACK);
-	sign(510, 336, 62, 30, MID);
-	sign(730, 268, 66, 28, BACK);
-	sign(912, 302, 88, 30, BACK);
-}
-
-// middle layer: lower blocks, a solid base and the two domed buildings
-function drawMidLayer() {
-	fill(MID);
-	rect(0, HAZE_END, width, height - HAZE_END);     // where the haze stops
-
-	rect(34, 345, 88, 200);
-	rect(300, 350, 72, 200);   // block under the new tower
-	rect(398, 262, 76, 280);
-	rect(505, 372, 70, 170);
-	rect(722, 306, 78, 230);
-	rect(905, 336, 92, 200);
-
-	dome(242, 345, 60, 150, 48, 52, 48);              // left dome with a spire
-	dome(668, 376, 44, 120, 40, 42, 30);              // smaller dome on the right
-}
-
-// a building with a dome and a thin spire
-function dome(cx, domeY, bodyW, bodyH, domeW, domeH, spireH) {
-	fill(MID);
-	rect(cx - bodyW / 2, domeY, bodyW, bodyH);
-	arc(cx, domeY, domeW, domeH * 2, PI, TWO_PI);
-	stroke(MID); strokeWeight(2);
-	line(cx, domeY - domeH, cx, domeY - domeH - spireH * 0.5);
-	noStroke();
-}
-
-// dark buildings at the front
-function drawFrontBuildings() {
 	push();
-	translate(0, -LIFT);                              // raise the whole front row
-	fill(FRONT);
-	rect(0, 478, 85, 100);
-	rect(30, 458, 34, 24);
-	rect(100, 452, 115, 130); rect(110, 428, 56, 28);
-	rect(236, 462, 110, 120); rect(322, 448, 12, 16);
-	rect(385, 480, 150, 100);
-	rect(560, 470, 110, 110); rect(600, 446, 56, 28);
-	rect(700, 484, 125, 100);
-	rect(845, 468, 100, 112); rect(870, 440, 50, 32);
+	scale(0.5);
+	fill(BACK);
+	rect(0, 880, 2048, 150);                                  // base behind the gaps
 
-	sign(412, 432, 104, 44, FRONT);                          // big billboard above the middle block
+	quad(0, 545, 117, 567, 117, 1030, 0, 1030);               // far left
+	rect(500, 435, 166, 595);                                 // left tower
+	quad(478, 466, 500, 435, 500, 1030, 478, 1030);
+	rect(700, 174, 190, 856);                                 // tallest tower
+	quad(890, 174, 937, 210, 937, 1030, 890, 1030);
+	rect(1235, 527, 175, 34);                                 // ledge tower
+	rect(1211, 560, 164, 470);
+	quad(1211, 560, 1235, 527, 1235, 560, 1211, 561);
+	rect(1521, 311, 179, 719);                                // right tower
+	quad(1955, 518, 2048, 532, 2048, 1030, 1955, 1030);       // far right
 	pop();
 }
 
-// billboard with two thin legs
-function sign(x, y, w, h, colour) {
-	fill(colour);
-	rect(x, y, w, h);
-	stroke(colour); strokeWeight(2);
-	line(x + 8, y + h, x + 8, y + h + 10);
-	line(x + w - 8, y + h, x + w - 8, y + h + 10);
-	noStroke();
+// middle blocks and the two domes
+function drawMidLayer() {
+	push();
+	scale(0.5);
+	fill(MID);
+	rect(63, 737, 143, 293);
+	rect(81, 724, 107, 14);
+	rect(248, 658, 147, 372);                                 // left dome building
+	arc(322, 660, 119, 264, PI, TWO_PI);
+	rect(319, 480, 6, 50);
+	rect(465, 670, 180, 360);
+	rect(708, 452, 189, 578);
+	rect(772, 749, 228, 281);
+	rect(987, 392, 153, 638);
+	rect(975, 725, 175, 305);
+	rect(1327, 736, 108, 294);                                // right dome building
+	arc(1381, 738, 98, 214, PI, TWO_PI);
+	rect(1377, 591, 6, 45);
+	rect(1514, 561, 193, 469);
+	rect(1768, 776, 158, 254);
+	rect(1804, 752, 35, 25);
+	rect(1926, 683, 122, 347);
+	pop();
+}
+
+// dark buildings at the front, then the lit windows
+function drawFrontBuildings() {
+	push();
+	scale(0.5);
+	fill(FRONT);
+	rect(0, 841, 59, 189);
+	rect(59, 886, 147, 144);
+	rect(124, 870, 53, 17);
+	rect(206, 940, 64, 90);
+	rect(269, 838, 45, 192);
+	rect(310, 824, 268, 206);
+	rect(519, 790, 29, 35);
+	rect(676, 869, 55, 161);
+	rect(731, 858, 180, 172);
+	rect(1112, 844, 273, 186);
+	rect(1247, 821, 102, 24);
+	rect(1459, 879, 287, 151);
+	rect(1746, 978, 80, 52);
+	rect(1905, 851, 143, 179);
+
+	drawWindows();
+	pop();
+}
+
+// each pair is the top left corner of one window
+// each pair is the top left corner of one window
+function drawWindows() {
+	var windows = [
+		[31, 910], [68, 910], [70, 645], [121, 955], [157, 955], [158, 794],
+		[269, 679], [332, 752], [360, 752], [488, 708], [494, 862], [504, 488],
+		[531, 862], [581, 589], [603, 708], [603, 844], [733, 490], [761, 217],
+		[763, 490], [825, 618], [835, 344], [838, 817], [855, 618], [872, 266],
+		[921, 776], [957, 776], [1017, 435], [1046, 488], [1091, 580], [1091, 634],
+		[1142, 880], [1179, 880], [1242, 588], [1291, 640], [1333, 997], [1403, 784],
+		[1493, 915], [1529, 915], [1540, 598], [1540, 642], [1551, 348], [1575, 598],
+		[1575, 642], [1595, 458], [1632, 789], [1640, 388], [1666, 789], [1794, 805],
+		[1938, 883], [1951, 719], [1973, 883], [1990, 770], [1991, 611]
+	];
+
+	for (var i = 0; i < windows.length; i++) {
+		// how many frames this window waits before it can change (3 to 8 seconds)
+		var wait = 600 + (i * 173) % 900;
+		var step = floor(frameCount / wait) + i;
+
+		// on for two steps, then off for one
+		if (step % 3 != 0) {
+			fill('#ffc857');           // light on
+		} else {
+			fill(255, 200, 87, 35);    // light off, faint glass
+		}
+		rect(windows[i][0], windows[i][1], 13, 21);
+	}
 }
 
 // ===============================================================
@@ -680,15 +773,8 @@ function drawFront(jumping) {
 	noFill(); strokeWeight(7);
 	rect(352, 918, 36, 30);
 
-	// bat emblem
-	noStroke(); fill(0);
-	beginShape();
-	vertex(370, 762); vertex(384, 758); vertex(392, 784); vertex(430, 760);
-	vertex(466, 790); vertex(460, 832); vertex(432, 826); vertex(410, 850);
-	vertex(386, 832); vertex(370, 872); vertex(354, 832); vertex(330, 850);
-	vertex(308, 826); vertex(280, 832); vertex(274, 790); vertex(310, 760);
-	vertex(348, 784); vertex(356, 758);
-	endShape(CLOSE);
+	// bat emblem (same bat shape as the collectable)
+	drawBatEmblem(370, 815, 210, GRAY);
 
 	drawFrontHead();
 
